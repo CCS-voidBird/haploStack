@@ -5,6 +5,16 @@
 Developed for the GRDC Barley Phase 2 project at the University of Queensland.
 Generalised for use with any biparental or multiparental diploid breeding programme.
 
+> ### 0.8.9 — the standard OHS-set scheme ("OHSS") on the 0.8 line
+>
+> A release of the **0.8 maintenance line**, cut from the 0.8.8 source
+> snapshot (`.scratch/maintenance-0.9.0/snapshot_0.8.8`) after 0.9.0: it
+> contains **none of 0.9.0's changes** and only the addition below. 0.8.9 =
+> 0.8.8 + OHSS. Owner request of 2026-11-25 (intake issue 13; thread
+> [#042](project_record/threads/042-ohss-standard-ohs-set.md)). Tarball only
+> (`ready_to_use/haploStack_0.8.9.tar.gz`), not installed into the user
+> libraries, no GitHub release. **153 exports** (+3).
+>
 > ### 0.8.8 — the outer annotation sits on the ticks
 >
 > Owner feedback on the 0.8.7 VP1 figure a2: "the position of the annotation

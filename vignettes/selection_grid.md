@@ -17,6 +17,7 @@ Legend: ✔ available · ⚠ available with a caveat · ✖ refused (error) · �
 | **OHS** | maximise `Σ_{i<j∈S} M[i, j]` — `M` = the family's stacking ceiling (`ohs_method`: `GA_pairwise`, `Greedy`; `ohs_elite_ratio` / `ohs_elite_level`) | families ranked by `M[i, j]`; under `"families"` the top-`F` of the triangle (exact); under `"parents"` = the best set's traversal, i.e. `ohs_selection()` is run | ✔ / ✔ |
 | **GBS** | sequential greedy / GA on the ideal-genotype objective at the selected-set frequency `p_t(S)` | the same objective on the family's expected offspring `q_t(i,j) = (HapN_i + HapN_j)/(2m)`; `gbs_pair_level` = `"population"` (marginal gain of `F(P)` at the offspring-pool frequency, which equals `p_t(S)` for a traversal) or `"family"` (the family's own distance) | ✔ / ✔ (`gbs_engine = "GA"` ✖ under pairs) |
 | **OCS** | greedy on `g_i − asin√(mean K)`, cap on the set's mean kinship; **falls back to truncation** when the cap stops it early | — | ⚠ / ✖ (no family form until the KCT rename) |
+| **OHSS** (0.8.9) | the standard OHS-set — HapSelect's objective in closed form (`ohss_strategy`: `OHS` default / `Haploid_OHS` / `OPV`; genotype level `no_selfing` / `selfing`), search `ohss_method` `Greedy` (default) / `GA` (`ohss_ga`), optional truncation `ohss_scale` / `ohss_n_selection`; `ohss_selection()` | **not part of the standard**: hands the cycle to the OHS pair engine (`ohs_pair_selection()`, the OHS knobs apply), result labelled `OHSS` | ✔ / ✔ (cross design borrowed) |
 | OPT (Kemper objective 2, Meuwissen contributions) | ◻ plan #030 | ◻ contributions → cross table | ◻ |
 | KCT (audited rename of OCS) | ◻ plan #030 Phase 0 | ◻ per-family kinship cap (pair plan Phase C) | ◻ |
 
@@ -58,6 +59,19 @@ selfs).
 | `ohs_elite_ratio` / `ohs_elite_level` | as above | pairs, `"parents"` budget | passed to the set engine; its traversal is returned |
 | `ohs_elite_level = "pair"` | any ratio | pairs, family greedy | no effect — the families taken best-first are the pool's elite subset already |
 | `ohs_elite_level = "block"`, ratio < 1 | `ohs_shortlist_families` (default max(4 · F, 100)) | pairs, family greedy | the family *set* scored by its per-block elite, re-scored after every pick (`.pair_scorer_ohs_block()`); ratio 1 ranks as the pair level |
+
+### OHSS (0.8.9 — the standard OHS-set, HapSelect's methods in haploStack)
+| Argument | Values | Unit | Note |
+|---|---|---|---|
+| `ohss_level` | `"haplotype"` (default) / `"genotype"` | both | genotype: `G` becomes two equal pseudo-haplotypes `G / 2`, as HapSelect does |
+| `ohss_strategy` | haplotype: `"OHS"` (default) / `"Haploid_OHS"` / `"OPV"`; genotype: `"no_selfing"` (default) / `"selfing"` | parents | HapSelect's names; `OHS` = best haplotype of one parent + best of *another* per block; `Haploid_OHS` = any two distinct haplotypes (= the block-elite limit of OHS); `OPV` = 2 × the best |
+| `ohss_method` | `"Greedy"` (default) / `"GA"` | parents | greedy: seed = largest sum of best haplotypes, then the largest set fitness; GA: HapSelect's design (founder-index chromosomes, its operators, linear-rank selection, 5 % elitism, `run` stop), RNG restored |
+| `ohss_ga` | named list; defaults `pop_size = 100, max_iter = 500, run = 50, p_mutation = 0.6, p_crossover = 0.6` | parents | HapSelect's `popSize / maxiter / run / pmutation / pcrossover` |
+| `ohss_scale` | `[0, 1]`, default `0` (`0.001` normal non-zero) | parents | weight of the parent's total local GEBV in the search fitness and the within-set ranking |
+| `ohss_n_selection` | `-1` (default, keep all) / integer ≥ 2 | parents | how many of the ranked set go on to the crossing design |
+| (pairs) | the OHS knobs | pairs | the pairs mode is haploStack's cross design via `ohs_pair_selection()`, not part of the standard; truncation does not apply |
+
+Contract: every optional argument at its default = the exact standard OHS (`ohss_value()` = HapSelect's `fitness_haplotype()`; `test-stacking-ohss.R`).
 
 ### GBS
 | Argument | Values | Unit | Note |

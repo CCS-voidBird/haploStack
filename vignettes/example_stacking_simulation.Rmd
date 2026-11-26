@@ -30,7 +30,7 @@ value accumulates. It reuses the `GenoMeta` and marker effects from
 3. **Direct pair selection** — choosing the crosses themselves rather than a
    parent subgroup (`selection_unit = "pairs"`, new in 0.7.2).
 
-`run_stacking_simulation()` offers four schemes; **focus on `TS`, `OHS` and
+`run_stacking_simulation()` offers five schemes; **focus on `TS`, `OHS` and
 `GBS`** — `OCS` is kept for compatibility but is not recommended at present:
 
 | Scheme | Meaning | Status |
@@ -39,6 +39,7 @@ value accumulates. It reuses the `GenoMeta` and marker effects from
 | `OHS` | Optimal Haplotype Selection — maximise next-cross block gain (Tong et al. 2025) | ✔ |
 | `GBS` | Genotype Building Strategy — drive block frequencies to an ideal genotype (Kemper et al. 2012) | ✔ |
 | `OCS` | *Kinship-penalised truncation.* **Known issues** — it is neither Meuwissen-1997 optimum-contribution selection nor Kemper's OPT (no contribution vector, a unit-dependent penalty, silent fall-back to truncation when the kinship cap stops it early), and in a multi-replication call its replicates are not independent (see the note below). A rename to `KCT` and a true `OPT` scheme are planned. | ⚠ not recommended |
+| `OHSS` | *The standard OHS-set* (0.8.9) — HapSelect's parent-selection methods reproduced as an isolated scheme: `ohss_strategy` `OHS` (default; best haplotype of one parent + best of another, per block) / `Haploid_OHS` / `OPV` at the haplotype level, `no_selfing` / `selfing` at `ohss_level = "genotype"`; `ohss_method` `Greedy` (default) / `GA` (HapSelect's GA design, `ohss_ga`); optional in-parent truncation `ohss_scale` / `ohss_n_selection`. At the defaults it is the exact standard OHS. Not in the default `scheme` vector. | ✔ |
 
 Every scheme has two **selection units**: `"parents"` (default — pick a parent
 subgroup, cross every pair of them) and `"pairs"` (pick the families

@@ -3,7 +3,7 @@ name: haplostack-stacking-simulation
 description: >
   Run haploStack recurrent breeding (stacking) simulations from a founder
   GenoMeta and marker effects — a standalone single-method run, or a comparison
-  across selection schemes (TS / OHS / GBS; OCS has known issues), under the
+  across selection schemes (TS / OHS / GBS / OHSS; OCS has known issues), under the
   parents-first unit or direct pair selection — and plot/summarise the
   trajectories. Use when a user wants to project genetic gain under a
   selection strategy.
@@ -25,6 +25,7 @@ cycle on local GEBV. Full walkthrough: `vignettes/example_stacking_simulation.Rm
 | `OHS` | Optimal Haplotype Selection (maximise next-cross block gain) | ✔ |
 | `GBS` | Genotype Building Strategy (drive block frequencies to an ideal) | ✔ |
 | `OCS` | kinship-penalised truncation — **known issues**: not true optimum-contribution selection, silent truncation fall-back, replicates identical in a multi-rep call; a KCT rename + a real OPT scheme are planned | ⚠ avoid |
+| `OHSS` | the standard OHS-set (0.8.9): HapSelect's parent-selection methods as an isolated scheme — `ohss_strategy` (`OHS` default / `Haploid_OHS` / `OPV`; genotype level `no_selfing` / `selfing`), `ohss_method` `Greedy` / `GA`, optional `ohss_scale` / `ohss_n_selection`; defaults = the exact standard OHS; pairs mode borrows the OHS pair engine; not in the default `scheme` vector |
 
 Every scheme runs under `selection_unit = "parents"` (default: pick a parent
 subgroup, cross all pairs) or `"pairs"` (pick the families directly; needs

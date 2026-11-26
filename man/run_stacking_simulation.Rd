@@ -31,6 +31,12 @@ run_stacking_simulation(
   ohs_elite_ratio = 1,
   ohs_elite_level = c("pair", "block"),
   ohs_shortlist_families = NULL,
+  ohss_level = c("haplotype", "genotype"),
+  ohss_strategy = NULL,
+  ohss_method = c("Greedy", "GA"),
+  ohss_ga = NULL,
+  ohss_scale = 0,
+  ohss_n_selection = -1L,
   gbs_method = c("ARCSIN", "LOG"),
   gbs_preset = c("haploStack", "kemper"),
   gbs_objective = NULL,
@@ -130,7 +136,8 @@ the search.}
   sd(F1)}. Default \code{usefulness_k = 1}.}
 
 \item{scheme}{Character vector of schemes to run/compare: any of \code{"TS"},
-\code{"OHS"}, \code{"OCS"}, \code{"GBS"}.}
+\code{"OHS"}, \code{"OCS"}, \code{"GBS"}, \code{"OHSS"} (the last is not in
+the default).}
 
 \item{ohs_method}{OHS engine (see \code{\link{ohs_selection}}).}
 
@@ -146,6 +153,15 @@ genotype — rather than the best single cross).}
 \item{ohs_shortlist_families}{Direct pairing, OHS block level: candidate
 families held with their per-block values; \code{NULL} = the larger of
 \code{4 * n_families} and \code{100} (see \code{\link{ohs_pair_selection}}).}
+
+\item{ohss_level, ohss_strategy, ohss_method, ohss_ga, ohss_scale, ohss_n_selection}{Scheme \code{"OHSS"} (see \code{\link{ohss_selection}}): the level the
+objective reads (\code{"haplotype"}, default, or \code{"genotype"}), the
+HapSelect strategy name (\code{NULL} = \code{"OHS"} / \code{"no_selfing"}
+by level), the search (\code{"Greedy"}, default, or \code{"GA"}), the GA
+sub-parameters (a named list; missing entries take HapSelect's defaults),
+and the in-parent truncation (\code{ohss_scale} in \code{[0, 1]}, default
+\code{0}; \code{ohss_n_selection}, default \code{-1} = keep all). Under
+\code{selection_unit = "pairs"} only \code{ohss_level} is used.}
 
 \item{gbs_method}{GBS deviation form, \code{"ARCSIN"} (default) or
 \code{"LOG"} — Kemper's two modes (see \code{\link{gbs_selection}}).}
@@ -295,6 +311,15 @@ families — the crossing design is unchanged).}
 \item{\code{"GBS"}}{Genotype Building Strategy — drive block-haplotype
 frequencies toward an ideal genotype via \code{\link{gbs_selection}}
 (\code{gbs_method}: \code{"ARCSIN"}/\code{"LOG"}).}
+\item{\code{"OHSS"}}{The standard OHS-set (0.8.9) — HapSelect's
+parent-selection methods reproduced as an isolated scheme via
+\code{\link{ohss_selection}}: \code{ohss_level} haplotype / genotype,
+\code{ohss_strategy} in HapSelect's names (default \code{"OHS"}: the
+best haplotype of one parent plus the best of another, per block),
+\code{ohss_method} \code{"Greedy"} (default) / \code{"GA"} with
+\code{ohss_ga}, and the optional in-parent truncation \code{ohss_scale} /
+\code{ohss_n_selection}. At the defaults it is the exact standard OHS.
+Not in the default \code{scheme} vector.}
 }
 \code{ga_start_by} delays the chosen scheme until that cycle (truncation
 before it); \code{selfing_cycles} interleaves that many truncation-advanced
@@ -327,6 +352,11 @@ offspring (\code{\link{gbs_pair_selection}}: \code{gbs_pair_level},
 \code{pair_freq}, \code{pair_penalty}, \code{pair_pool}; the default
 objective is \code{"set"}).}
 \item{\code{"OCS"}}{no family form yet (follows the KCT rename).}
+\item{\code{"OHSS"}}{the standard has no cross-design form, so the pairs
+mode is haploStack's cross design: \code{\link{ohss_pair_selection}}
+hands the cycle to the OHS pair engine (\code{\link{ohs_pair_selection}},
+the OHS knobs apply) and labels the result \code{"OHSS"}; the in-parent
+truncation does not apply.}
 }
 \code{summary} reports the cycle's \code{n_families} and
 \code{n_parents_used} for both units, and \code{plans} the per-family

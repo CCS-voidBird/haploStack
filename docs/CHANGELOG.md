@@ -156,6 +156,15 @@ semantic versioning.
 > `st_ld_blocks_files()` (SelectionTools, experimental); the 0.7.9 names
 > deprecated.
 
+> **Updated 2026-11-22.** Added `[Unreleased]` → *Added (2026-11-22) — GRM
+> estimators following GCTA* (thread
+> [#041](project_record/threads/041-grm-gcta-methods.md)): `compute_grm(method =
+> "vanraden" | "yang" | "inbred" | "dominance", missing =, details =)`,
+> `compute_inbreeding()`, `write_grm()` / `read_grm()`, `plot_grm()`, every
+> estimator checked cell for cell against `gcta64` 1.94.1. The default GRM is
+> bit-identical to 0.9.0 (parity 59 of 59). `DESCRIPTION` moves to the
+> development version **0.9.0.9000**; no tarball in `ready_to_use/`, no release.
+
 ## [Unreleased]
 
 _The remaining roadmap items (stacking-simulation rebuild #013, genomicSimulation
@@ -163,6 +172,118 @@ persistent session GSPS) are re-targeted to **v0.5.x** and tracked in
 [`docs/project_record/INDEX.md`](project_record/INDEX.md). An opening PRD for the
 remaining input formats (allelic DArT, VCF) is at
 `dev/PRD_input_formats_dart_vcf.md` — questions only, nothing scoped._
+
+### Fixed (2026-11-27) — The PLINK export writes PLINK's codes, never R's text
+
+Development version **0.9.0.9000** (thread
+[#043](project_record/threads/043-plink-export-codes.md); owner request of
+2026-11-27, intake issue 14; the same fix is 0.8.10 on the 0.8 line, below).
+`write_geno_meta(preset = "PL")` (`R/geno_meta_io.R`) wrote three things PLINK
+refuses and that 0.9.0's missing-allele fix did not cover:
+
+- **Map positions in R's scientific notation.** A round position (`1000000`,
+  `3000000`) went to the `.map` as `1e+06`, `3e+06` (`write.table()` picks the
+  shorter of fixed and scientific), which PLINK rejects as a base-pair
+  coordinate. Positions are now written in full by `.plink_number()`
+  (`format(scientific = FALSE, digits = 15)`), in bp and in Mbp alike.
+- **`NA` in the FAM block and the map.** A missing `Family`, `Parent1`,
+  `Parent2` or `Sex` in `sample_info`, or a missing `Chrom` / `Pos` in
+  `map_info`, was written as the text `NA`. They are now PLINK's `0` (unknown
+  parent / sex, unplaced chromosome; a missing position also `0`, so the marker
+  keeps its column) by `.plink_text()`, and the writer reports how many markers
+  went out unplaced.
+- **Half calls.** A cell with one allele observed and one missing was written
+  `A 0`, a half-missing call that PLINK 1.9 refuses outright. New argument
+  **`half_calls = c("missing", "keep")`**: the default writes the whole call as
+  missing (`0 0`), the only form PLINK accepts, and reports the count; `"keep"`
+  writes `A 0` as before, which `read_plink_ped()` reads back as the same half
+  call. The default therefore changes the round trip for half calls only
+  (test M1 now pins the exact round trip under `"keep"`); every complete and
+  every fully missing call is written and read back as before.
+
+The roxygen names the codes and notes that chromosome names such as `1H` go
+out as they are (PLINK reads them with `--allow-extra-chr`). Tests: new
+`tests/testthat/test-plink-write.R` (40 expectations: the `NA`-free pair, the
+full line width with a missing call in the last column, the FAM and map codes,
+both `half_calls` round trips, Mbp decimals, the refused value); M1 adjusted.
+Suite: see thread #043 for the counts.
+
+### Added (2026-11-22) — GRM estimators following GCTA, inbreeding, GRM files, GRM plot
+
+Development version **0.9.0.9000** (thread
+[#041](project_record/threads/041-grm-gcta-methods.md); owner request of
+2026-11-22). New file `R/grm.R`; `compute_grm()` moved there from
+`R/stacking_selection.R`. 177 exports (+5: `HS_GRM_METHODS`,
+`compute_inbreeding()`, `write_grm()`, `read_grm()`, `plot_grm()`), 173 Rd.
+
+- `compute_grm(geno_meta, min_maf = 0.01, method = c("vanraden", "yang",
+  "inbred", "dominance"), missing = NULL, details = FALSE)`. The four
+  estimators are the counterparts of GCTA's `--make-grm-alg 1`, `--make-grm`
+  (GCTA's default), `--make-grm-inbred` and `--make-grm-d`; the formulas are
+  in `?compute_grm`. `"inbred"` (marker variance `ploidy^2 p(1-p)`, diagonal
+  ~1 on fully inbred lines) is the estimator for barley and other inbred-line
+  panels. `missing = "impute"` (mean imputation, one scale factor — the
+  historic convention, default for `"vanraden"`) or `"pairwise"` (GCTA's: a
+  missing cell contributes 0, each pair divided by the markers both samples
+  have called — default for the other three). `details = TRUE` returns the
+  per-pair marker counts, the allele frequencies, the retained markers and
+  the settings beside the matrix.
+- `compute_inbreeding()` — GCTA `--ibc`: `Fhat1`, `Fhat2`, `Fhat3` per sample.
+- `write_grm()` writes GCTA's text format (`.grm.gz` + `.grm.id`);
+  `read_grm()` reads it and GCTA's binary files (`.grm.bin`, `.grm.N.bin`).
+- `plot_grm()` — clustered heatmap, or the distribution of the diagonal or of
+  the off-diagonal values; from a matrix, a `details` list or a `GenoMeta`.
+- The shipped usage guide (`hs_agent_guide("genometa")`) gained the GRM
+  section.
+- **Verified against the program:** `gcta64` 1.94.1 run on two simulated
+  20 × 200 panels with 5 % missing calls; every estimator, the per-pair `N`,
+  the `Fhat` columns and the binary reader agree to GCTA's printed precision.
+  The outputs are fixtures (`tests/testthat/fixtures/gcta_grm/`) replayed by
+  `test-grm.R`. Two conventions established on the way and written into the
+  docs: GCTA 1.94.1's default diagonal is `1 + Fhat1` (the plain standardised
+  cross-product), not the `1 + Fhat3` form of Yang et al. 2010; and with
+  missing calls `--make-grm-alg 1` divides each pair by `N_jk` times the mean
+  marker variance.
+- **No number moves.** `compute_grm(meta)` is bit-identical to 0.9.0 (test
+  T1 keeps the 0.9.0 body as the oracle); fixed-seed parity 59 of 59 objects
+  identical to the 0.9.0 cut (OCS included). Suite 5 038 pass / 0 fail /
+  0 err / 12 skip / 0 warn (growth = `test-grm.R`, 112).
+- Small fixes inside `compute_grm()`: a `"numeric"` (0/1/2) container is read
+  from its one real layer (before, every cell counted as missing); a marker
+  with no call is excluded instead of stopping the function; `min_maf` is
+  validated.
+- For 0.8.x: `dev/grm_backport_0.8.x/load_grm.R` sources the same `grm.R`
+  onto an installed 0.8.0–0.8.8 (checked on the 0.8.8 snapshot). Not a
+  release.
+- Owner steer, same day: `"vanraden"` confirmed as the default and named as
+  such at the top of `?compute_grm`, with the input route (the GenoMeta
+  through the minor-allele dosage transform) stated. GRM plots of the two
+  populations the Docker kit was tested on are in
+  `ready_to_use/StackingKit_docker/grm_plots/` (script + README).
+- Third pass, same day (owner request: the GRM's objects in the meta plotting
+  system, the clusters of samples shown): `cluster_samples(distance = "grm",
+  grm =, grm_method =)` — the GRM distance `sqrt(G_jj + G_kk - 2 G_jk)` as a
+  second distance of the one clustering object; `plot_grm()` joins the
+  sample-order contract (`sample_order =` with `"cluster"` / `"input"` /
+  a clustering / IDs / the broadcast; rows bottom to top like the alignment
+  panels; `k =` draws the cluster boundaries and stamps the membership;
+  `fixed =`); new `plot_sample_clusters()` (the cluster strip for
+  `plot_meta_alignment()`), `plot_grm_clusters()` (dendrogram + strip +
+  heatmap, one call) and `summarise_grm_clusters()`; the dendrogram's leaf
+  colours come from one shared cluster palette (Dark2 to eight clusters,
+  hcl "Dark 3" beyond). 180 exports, 176 Rd. Suite 5 132 pass / 0 fail / 0 err / 12 skip / 0 warn (growth
+  = `test-grm.R` T8–T11); parity 59 of 59 identical. Kit figures regenerated
+  with the cluster panels.
+- Fourth pass, same day (owner steer): `plot_grm_clusters()` draws the
+  dendrogram and the cluster strip along both axes (`show_dendrogram =
+  "both" | "left" | "top" | "none"`), the trees without their height axis, no
+  cluster legend and no title (pairwise `cowplot::align_plots()` composition);
+  `plot_grm()` draws no title or subtitle by default (`title =`, new
+  `subtitle = TRUE | string`); `plot_sample_clusters(legend = FALSE)`;
+  `plot_cluster_dendrogram(show_height =)`, and its leaf-axis blanking now
+  survives the theme (latent bug, invisible inside `plot_meta_alignment()`).
+  Suite 5 155 pass / 0 fail / 0 err / 12 skip / 0 warn. Kit: clustered heatmaps of both the `"inbred"` and the
+  `"vanraden"` GRM, per-method cluster tables.
 
 ### Distribution and documentation (2026-09-20, second pass) — no package code changed
 
@@ -709,6 +830,100 @@ published repo ships:
   form, and the missing `CITATION.cff`. `LICENSE` is untouched — its copyright
   holder is still "University of Queensland", which is a rights statement, not an
   authorship one, and it already matches the published copy byte for byte.
+
+> **Updated 2026-11-03 (distribution, no code change).** The GitHub mirror
+> (`CCS-voidBird/haploStack`) had stopped at 0.7.7. On the owner's word the
+> thirteen released tarballs 0.7.8 … 0.8.8 were replayed onto it as one commit
+> and one annotated tag each (`haploStack-<version>`, dated to the version's
+> release date), and a GitHub release was created for every one from the
+> staged `ready_to_use/release_v<version>/` bundle (source tarball for all;
+> Windows binaries only for 0.7.8–0.7.10, which had them). The mirror is at
+> 0.8.8; 0.9.0 follows at its ship step. Tools: `ready_to_use/release_seq.py`,
+> `publish_releases.py`.
+
+## [0.8.9] - 2026-11-26 — The standard OHS-set scheme ("OHSS") on the 0.8 line
+
+A release of the **0.8 maintenance line**, cut from the 0.8.8 source snapshot
+(`.scratch/maintenance-0.9.0/snapshot_0.8.8`) after 0.9.0: it contains
+**none of 0.9.0's changes** and only the addition below. 0.8.9 = 0.8.8 + OHSS.
+Owner request of 2026-11-25 (intake issue 13; thread
+[#042](project_record/threads/042-ohss-standard-ohs-set.md)). Tarball only
+(`ready_to_use/haploStack_0.8.9.tar.gz`), not installed into the user
+libraries, no GitHub release. **153 exports** (+3).
+
+### Added
+
+- **Scheme `"OHSS"` — the standard OHS-set: HapSelect's parent-selection
+  methods reproduced inside haploStack as one isolated scheme** (new
+  `R/stacking_ohss.R`; nothing in `R/stacking_ohs.R` changes). Same
+  objectives, same search design, same defaults as HapSelect 0.1.0's
+  `haplotype_parent_selection()` / `local_gebv_parent_selection()`:
+  - `ohss_selection(localgebv, n_parents, level = "haplotype" | "genotype",
+    strategy, method = "Greedy" | "GA", ga, scale = 0, n_selection = -1, seed)`.
+    Strategies carry HapSelect's names: at the haplotype level `"OHS"`
+    (default — per block, the best haplotype of one parent plus the best of
+    *another* parent), `"Haploid_OHS"` (any two distinct haplotypes) and
+    `"OPV"` (self-pairs allowed, twice the best); at the genotype level the
+    value becomes two equal pseudo-haplotypes `G / 2`, as HapSelect does, with
+    `"no_selfing"` (default) and `"selfing"`. The objectives are evaluated in
+    closed form (a column-wise top-2) and equal HapSelect's
+    `fitness_haplotype()` / `fitness_localGEBV()` to machine precision
+    (tests; 5.6e-17 on the P50 founders). A genotype-level table at
+    `level = "haplotype"` is refused by name; a missing value never
+    contributes.
+  - `method = "Greedy"` (default; deterministic: seed = the largest sum of
+    best haplotypes, then the largest set fitness, vectorised over the
+    candidates) or `"GA"` — HapSelect's genetic algorithm re-implemented
+    without the GA package as a dependency: founder-index chromosomes, its
+    population / mutation / repair-crossover operators, GA's linear-rank
+    selection, 5 % elitism and the `run` flat-iterations stop; `ga = list(
+    pop_size = 100, max_iter = 500, run = 50, p_mutation = 0.6, p_crossover =
+    0.6)` are HapSelect's defaults. The caller's RNG stream is restored.
+  - **In-parent truncation** (owner request; inert by default): `scale` in
+    `[0, 1]` (default 0; 0.001 the normal non-zero value) weights a parent's
+    total local GEBV into the search fitness (`fitness(S) + scale *
+    mean(gebv)`) and the within-set ranking (contribution = fitness lost
+    without the parent, plus `scale * gebv`, ties by GEBV); `n_selection`
+    (default -1 = keep all; else ≥ 2) keeps the top of the ranking for the
+    crossing design. **Contract:** with every optional argument at its default
+    the call is the exact standard OHS — pinned by a test.
+  - The result carries `ohss_fitness`, `ohss_level`, `ohss_strategy`,
+    `ohss_method` and an `ohss_ranking` table as attributes.
+- **`ohss_value(localgebv, parents = NULL, level, strategy)`** — scores any
+  parent set on the objective; `parents = NULL` is the population ceiling
+  (HapSelect's fitness of all candidates, which no subset can exceed).
+- **`ohss_pair_selection()`** — the pairs mode. The standard has no
+  cross-design form, so under `selection_unit = "pairs"` the scheme hands the
+  cycle to the current OHS pair engine (`ohs_pair_selection()`, the OHS knobs
+  apply) and labels the result `"OHSS"`: haploStack's cross design, not part
+  of the standard; the truncation does not apply.
+- **Driver:** `"OHSS"` in `run_stacking_simulation()`'s `scheme` vocabulary
+  (both `.stk_select_parents()` and `.stk_select_pairs()` switches), **not in
+  the default `scheme` vector**; arguments `ohss_level`, `ohss_strategy`,
+  `ohss_method`, `ohss_ga`, `ohss_scale`, `ohss_n_selection`, validated once
+  before anything runs. Roxygen sections, `vignettes/selection_grid.md` (§1
+  row, §3 table), `example_stacking_simulation.Rmd` and
+  `skill_stacking_simulation.md` carry the scheme.
+- **Tests:** `tests/testthat/test-stacking-ohss.R` (110 expectations):
+  hand-computed objectives, genotype level, HapSelect parity for all five
+  strategies (skipped without HapSelect), the GA reaching HapSelect's GA
+  optimum, RNG restore, the defaults contract, `scale` as a tie-break and
+  `n_selection`, the pairs mode, the driver under both units and the
+  invariance of the other schemes.
+
+### Verification
+
+- Fixed-seed parity with the 0.8.8 snapshot: **754 of 754 objects identical**
+  (five simulations over TS / OHS / OCS / GBS under both units and budgets,
+  the GA and greedy OHS engines, the Kemper GBS preset, direct engine calls
+  and the RNG stream afterwards). Nothing but the new scheme moves.
+- Real data: on 12 P50 founders × 30 blocks `ohss_value()` equals HapSelect's
+  fitness for `"OHS"`, `"Haploid_OHS"`, `"OPV"` to 5.6e-17 (set of 5 and all);
+  the 60-founder ceiling is 0.769486 on both. Greedy 4 of 12 = the exhaustive
+  optimum. At P = 16 on 120 founders × 300 blocks the greedy takes 0.11 s
+  (share 0.980 of the ceiling), the GA 8.9 s at `max_iter = 300` (0.981).
+- Suite (`load_all()`, R 4.4.3): **3 199 pass / 0 fail / 1 err / 13 skip / 1 warn** in 1.2 min. The error is the parallel live-monitor test of `test-stacking-monitor.R`, which errors identically on the untouched 0.8.8 snapshot under `load_all()` (future workers cannot load a `load_all`'d package) and passes 45 / 45 from the installed 0.8.9 build; the warning is the pre-existing `test-plot-order.R` one. Per-file counts against the untouched 0.8.8 snapshot run the same way (3 089 pass / 0 fail / 1 err / 13 skip / 1 warn): every one of the 41 files identical; the growth is `test-stacking-ohss.R` (110) alone.
+- Tarball `ready_to_use/haploStack_0.8.9.tar.gz` (628 467 bytes, SHA-256 `fc6448e8…841a053`), built after `pkgbuild::clean_dll()` with `vignettes = FALSE`; 0 compiled artefacts inside; installed into a throwaway R 4.4.3 library: kernels live, `ohss_selection()` runs, 153 exports, `test-stacking-ohss.R` 110 / 110 from the installed build.
 
 ## [0.8.8] - 2026-10-22 — The outer annotation sits on the ticks
 

@@ -122,6 +122,12 @@
                         elite_ratio = opts$ohs_elite_ratio %||% 1,
                         elite_level = opts$ohs_elite_level %||% "pair",
                         seed = opts$seed),
+    OHSS = ohss_selection(localgebv, n_parents = n_parents,
+                          level = opts$ohss$level, strategy = opts$ohss$strategy,
+                          method = opts$ohss$method, ga = opts$ohss$ga,
+                          scale = opts$ohss$scale,
+                          n_selection = opts$ohss$n_selection,
+                          seed = opts$seed),
     OCS = {
       v   <- .stk_total_gebv(localgebv)
       grm <- tryCatch(suppressMessages(compute_grm(geno_meta)),
@@ -227,6 +233,18 @@
                              shortlist_families = opts$ohs_shortlist_families,
                              max_use = opts$max_use, overshoot = opts$overshoot,
                              seed = opts$seed),
+    # OHSS pairs = haploStack's cross design (the current pair engine), not
+    # part of the standard; the OHS knobs apply (see ?ohss_pair_selection).
+    OHSS = ohss_pair_selection(localgebv, pair_budget = b$pair_budget,
+                               top_founders = b$n_parents_ref,
+                               allow_selfing = b$allow_selfing,
+                               level = opts$ohss$level,
+                               ohs_method = opts$ohs_method,
+                               elite_ratio = opts$ohs_elite_ratio %||% 1,
+                               elite_level = opts$ohs_elite_level %||% "pair",
+                               shortlist_families = opts$ohs_shortlist_families,
+                               max_use = opts$max_use, overshoot = opts$overshoot,
+                               seed = opts$seed),
     OCS = stop("run_stacking_simulation: scheme \"OCS\" has no direct-pair form ",
                "yet (it follows the KCT rename; pair plan Phase C). Use ",
                "selection_unit = \"parents\" for OCS.", call. = FALSE),
@@ -625,6 +643,15 @@
 #'   \item{\code{"GBS"}}{Genotype Building Strategy — drive block-haplotype
 #'     frequencies toward an ideal genotype via \code{\link{gbs_selection}}
 #'     (\code{gbs_method}: \code{"ARCSIN"}/\code{"LOG"}).}
+#'   \item{\code{"OHSS"}}{The standard OHS-set (0.8.9) — HapSelect's
+#'     parent-selection methods reproduced as an isolated scheme via
+#'     \code{\link{ohss_selection}}: \code{ohss_level} haplotype / genotype,
+#'     \code{ohss_strategy} in HapSelect's names (default \code{"OHS"}: the
+#'     best haplotype of one parent plus the best of another, per block),
+#'     \code{ohss_method} \code{"Greedy"} (default) / \code{"GA"} with
+#'     \code{ohss_ga}, and the optional in-parent truncation \code{ohss_scale} /
+#'     \code{ohss_n_selection}. At the defaults it is the exact standard OHS.
+#'     Not in the default \code{scheme} vector.}
 #' }
 #' \code{ga_start_by} delays the chosen scheme until that cycle (truncation
 #' before it); \code{selfing_cycles} interleaves that many truncation-advanced
@@ -655,6 +682,11 @@
 #'     \code{pair_freq}, \code{pair_penalty}, \code{pair_pool}; the default
 #'     objective is \code{"set"}).}
 #'   \item{\code{"OCS"}}{no family form yet (follows the KCT rename).}
+#'   \item{\code{"OHSS"}}{the standard has no cross-design form, so the pairs
+#'     mode is haploStack's cross design: \code{\link{ohss_pair_selection}}
+#'     hands the cycle to the OHS pair engine (\code{\link{ohs_pair_selection}},
+#'     the OHS knobs apply) and labels the result \code{"OHSS"}; the in-parent
+#'     truncation does not apply.}
 #' }
 #' \code{summary} reports the cycle's \code{n_families} and
 #' \code{n_parents_used} for both units, and \code{plans} the per-family
@@ -729,7 +761,17 @@
 #'   (default) or \code{"usefulness"} = mid-parent \code{+ usefulness_k *
 #'   sd(F1)}. Default \code{usefulness_k = 1}.
 #' @param scheme Character vector of schemes to run/compare: any of \code{"TS"},
-#'   \code{"OHS"}, \code{"OCS"}, \code{"GBS"}.
+#'   \code{"OHS"}, \code{"OCS"}, \code{"GBS"}, \code{"OHSS"} (the last is not in
+#'   the default).
+#' @param ohss_level,ohss_strategy,ohss_method,ohss_ga,ohss_scale,ohss_n_selection
+#'   Scheme \code{"OHSS"} (see \code{\link{ohss_selection}}): the level the
+#'   objective reads (\code{"haplotype"}, default, or \code{"genotype"}), the
+#'   HapSelect strategy name (\code{NULL} = \code{"OHS"} / \code{"no_selfing"}
+#'   by level), the search (\code{"Greedy"}, default, or \code{"GA"}), the GA
+#'   sub-parameters (a named list; missing entries take HapSelect's defaults),
+#'   and the in-parent truncation (\code{ohss_scale} in \code{[0, 1]}, default
+#'   \code{0}; \code{ohss_n_selection}, default \code{-1} = keep all). Under
+#'   \code{selection_unit = "pairs"} only \code{ohss_level} is used.
 #' @param ohs_method OHS engine (see \code{\link{ohs_selection}}).
 #' @param ohs_elite_ratio Fraction in \code{(0, 1]} of a set's families the OHS
 #'   objective counts (see \code{\link{ohs_selection}}). Default \code{1} =
@@ -876,6 +918,12 @@ run_stacking_simulation <- function(
   ohs_elite_ratio     = 1,
   ohs_elite_level     = c("pair", "block"),
   ohs_shortlist_families = NULL,
+  ohss_level          = c("haplotype", "genotype"),
+  ohss_strategy       = NULL,
+  ohss_method         = c("Greedy", "GA"),
+  ohss_ga             = NULL,
+  ohss_scale          = 0,
+  ohss_n_selection    = -1L,
   gbs_method          = c("ARCSIN", "LOG"),
   gbs_preset          = c("haploStack", "kemper"),
   gbs_objective       = NULL,
@@ -927,11 +975,15 @@ run_stacking_simulation <- function(
     stop("run_stacking_simulation: 'geno_meta' must be a valid GenoMeta ",
          "(or supply 'catalogue_results').")
 
-  scheme           <- match.arg(scheme, c("TS", "OHS", "OCS", "GBS"),
+  scheme           <- match.arg(scheme, c("TS", "OHS", "OCS", "GBS", "OHSS"),
                                 several.ok = TRUE)
   ohs_method       <- match.arg(ohs_method)
   ohs_elite_level  <- match.arg(ohs_elite_level)
   .ohs_check_elite(ohs_elite_ratio)
+  # OHSS (0.8.9): validated once here, carried in opts for the per-cycle calls.
+  ohss <- .ohss_check_args(ohss_level, ohss_strategy, ohss_method, ohss_ga,
+                           ohss_scale, ohss_n_selection,
+                           caller = "run_stacking_simulation")
   gbs_method       <- match.arg(gbs_method)
   gbs_preset       <- match.arg(gbs_preset)
   ideal_scope      <- match.arg(ideal_scope)
@@ -1043,6 +1095,7 @@ run_stacking_simulation <- function(
     ohs_elite_ratio   = ohs_elite_ratio,
     ohs_elite_level   = ohs_elite_level,
     ohs_shortlist_families = ohs_shortlist_families,
+    ohss              = ohss,              # validated OHSS arguments (0.8.9)
     gbs_method        = gbs_method,
     gbs_objective     = gbs_spec$gbs_objective,
     gbs_engine        = gbs_spec$gbs_engine,
