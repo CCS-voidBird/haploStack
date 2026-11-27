@@ -841,6 +841,53 @@ published repo ships:
 > 0.8.8; 0.9.0 follows at its ship step. Tools: `ready_to_use/release_seq.py`,
 > `publish_releases.py`.
 
+## [0.8.10] - 2026-11-27 — The PLINK export writes PLINK's codes (0.8 line)
+
+A release of the **0.8 maintenance line**, cut from the 0.8.9 source tree
+(`.scratch/release-0.8.9/haploStack` copied to `.scratch/release-0.8.10/haploStack`):
+it contains **none of 0.9.0's changes** and only the fix below. 0.8.10 =
+0.8.9 + this fix. Owner request of 2026-11-27 (intake issue 14, raised
+2026-11-26; thread [#043](project_record/threads/043-plink-export-codes.md)).
+Tarball only (`ready_to_use/haploStack_0.8.10.tar.gz`), as 0.8.9: not
+installed into the user libraries, no GitHub release. **153 exports**
+(unchanged).
+
+### Fixed
+
+- **`write_geno_meta(preset = "PL")` wrote missing alleles as the text `NA`**
+  (`R/format_helper.R`; 0.8.8 and 0.8.9). PLINK refuses `NA` as an allele
+  code, and `read_plink_ped()` either refused the file (a missing allele ending
+  a line looked like a short line) or read a fully missing call `NA NA` back as
+  the half call `(NA, "A")`, a false allele. A missing allele is now PLINK's
+  `0`, in every column including the last (the 0.9.0 fix, ported).
+- **The rest of the pair, in PLINK's codes too** (the same change as the 0.9
+  dev tree, above): map positions in full (`1000000`, never `1e+06`); a
+  missing `Family` / `Parent1` / `Parent2` / `Sex` and a missing `Chrom` /
+  `Pos` as `0` (new internals `.plink_text()`, `.plink_number()`); and a half
+  call as a missing call `0 0` under the new argument
+  **`half_calls = c("missing", "keep")`** (default `"missing"`, the only form
+  PLINK accepts; `"keep"` writes `A 0`, which `read_plink_ped()` reads back
+  as the same half call). The writer reports the half calls and the unplaced
+  markers it wrote. GS-table exports (`preset = "default"`, `"ST"`) are
+  untouched.
+
+### Verification
+
+- `tests/testthat/test-plink-write.R` (new, 40 expectations, the same file as
+  the 0.9 dev tree's): **40 / 40** under `load_all()` and **40 / 40 from the
+  installed 0.8.10 build**; `test-format.R` 99 pass / 0 fail / 9 skip,
+  identical to 0.8.9.
+- The intake-14 reproducer on the installed build writes
+  `0 L002 0 0 0 -9 A T T T 0 0 C T` and `0 L003 0 0 0 -9 T T A T G G 0 0`
+  (the half call `A-` as `0 0`), and `read_plink_ped()` reads the pair back
+  (4 × 4 × 2, six missing cells: the two missing calls and the half call).
+- Tarball `ready_to_use/haploStack_0.8.10.tar.gz` (632 415 bytes, SHA-256
+  `d4dadabc…5d91e6d2`), built after `pkgbuild::clean_dll()` with
+  `vignettes = FALSE`; shape `DESCRIPTION NAMESPACE R build man src tests
+  vignettes`, 0 compiled artefacts; installed into a throwaway R 4.4.3
+  library: version 0.8.10, 153 exports, kernels compile.
+- Full suite of the 0.8.10 tree: see thread #043.
+
 ## [0.8.9] - 2026-11-26 — The standard OHS-set scheme ("OHSS") on the 0.8 line
 
 A release of the **0.8 maintenance line**, cut from the 0.8.8 source snapshot

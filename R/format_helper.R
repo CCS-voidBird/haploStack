@@ -3043,6 +3043,14 @@ geno_meta_to_matrix <- function(meta,
 #' delimited file is written in the preset's orientation, with the row
 #' identifier (marker or sample IDs) in the first column.
 #'
+#' The PLINK pair is written in PLINK's own codes: a missing allele is
+#' \code{0} (never the text \code{NA}), an unknown family, parent or sex is
+#' \code{0}, a marker without a chromosome or position carries \code{0} in the
+#' \code{.map}, and positions are written in full (\code{1000000}, not
+#' \code{1e+06}). Half calls follow \code{half_calls}. Chromosome names that
+#' are not PLINK's numeric codes (barley's \code{1H}, for example) are written
+#' as they are: PLINK reads them with \code{--allow-extra-chr}.
+#'
 #' That single file is a **CSV**. For the \code{"ST"} preset it carries
 #' SelectionTools' allele \emph{encoding} (markers in rows, \code{1/4}-style
 #' codes) — but SelectionTools' own reader (\code{st.read.marker.data}) splits
@@ -3064,6 +3072,12 @@ geno_meta_to_matrix <- function(meta,
 #' @param split_char    Optional override for the in-cell allele separator.
 #' @param pos_unit      Unit for written map positions: \code{"bp"} (default) or
 #'   \code{"mbp"}. Positions are stored internally in bp and converted on write.
+#' @param half_calls    How a half call (one allele observed, the other missing)
+#'   is written to a PLINK \code{.ped}: \code{"missing"} (default) writes the
+#'   whole call as missing (\code{0 0}), the only form PLINK accepts;
+#'   \code{"keep"} writes the observed allele beside a \code{0} (\code{A 0}),
+#'   which \code{\link{read_plink_ped}} reads back as the same half call but
+#'   PLINK 1.9 refuses as a half-missing call. Ignored for single-file output.
 #'
 #' @return Invisibly, the result of \code{\link{geno_meta_to_matrix}}.
 #'
@@ -3075,51 +3089,79 @@ write_geno_meta <- function(meta, path,
                             output_format = NULL,
                             presets       = GENO_FORMAT_PRESETS,
                             split_char    = NULL,
-                            pos_unit      = "bp") {
+                            pos_unit      = "bp",
+                            half_calls    = c("missing", "keep")) {
   if (is.null(preset)) preset <- output_format %||% "PL"
+  half_calls <- match.arg(half_calls)
   result <- geno_meta_to_matrix(meta, preset = preset, presets = presets,
                                 split_char = split_char)
   spec   <- result$spec
 
   if (spec$fam_cols > 0L) {
     # ---- PLINK-style output: .ped (FAM block + space-separated alleles) ------
+    # Everything PLINK reads is written in PLINK's own text, never as R's NA or
+    # in R's number formatting. A missing allele is "0" (the text NA made
+    # read_plink_ped() read a fully missing call back as the half call
+    # (NA, "A") in 0.8.8 and earlier, and PLINK rejects NA as an allele). A
+    # half call is "0 0" unless half_calls = "keep" (PLINK 1.9 refuses a
+    # half-missing call). An unknown family, parent or sex is "0". In the map,
+    # a marker without a chromosome or a position carries "0", and a position
+    # is written in full ("1000000", never "1e+06", which PLINK rejects as a
+    # base-pair coordinate).
     arr     <- meta$geno_arrays
     sn      <- dimnames(arr)[[1L]]
     mn      <- dimnames(arr)[[2L]]
     ploidy  <- dim(arr)[3L]
 
     allele_block <- matrix(NA_character_, nrow = length(sn), ncol = length(mn),
-                           dimnames = list(sn, mn))
+                            dimnames = list(sn, mn))
+    n_half <- 0L
     for (j in seq_along(mn)) {
       layers <- vapply(seq_len(ploidy),
-                       function(h) as.character(arr[, j, h]),
-                       character(length(sn)))
+                        function(h) as.character(arr[, j, h]),
+                        character(length(sn)))
       if (is.null(dim(layers))) layers <- matrix(layers, nrow = length(sn))
+      n_na <- rowSums(is.na(layers))
+      half <- n_na > 0L & n_na < ploidy
+      if (half_calls == "missing" && any(half)) {
+        layers[half, ] <- NA_character_
+        n_half <- n_half + sum(half)
+      }
+      layers[is.na(layers)] <- "0"
       allele_block[, j] <- apply(layers, 1L, function(r) paste(r, collapse = " "))
     }
 
     si <- meta$sample_info
     ped_df <- cbind(
-      si$Family, si$Sample, si$Parent1, si$Parent2, si$Sex, -9L,
-      allele_block
+      .plink_text(si$Family), as.character(si$Sample),
+      .plink_text(si$Parent1), .plink_text(si$Parent2), .plink_text(si$Sex),
+      -9L, allele_block
     )
     ped_path <- paste0(path, ".ped")
     utils::write.table(ped_df, ped_path, sep = " ",
-                       row.names = FALSE, col.names = FALSE, quote = FALSE)
+                        row.names = FALSE, col.names = FALSE, quote = FALSE)
 
     # Companion .map: chr, marker, cM (0), position (in requested unit).
+    pos <- .convert_pos_unit(suppressWarnings(as.numeric(meta$map_info$Pos)),
+                              from_unit = "bp", to_unit = pos_unit)
+    n_unplaced <- sum(is.na(meta$map_info$Chrom) | is.na(pos))
     map_out <- data.frame(
-      Chrom  = meta$map_info$Chrom,
-      Marker = meta$map_info$Marker,
-      cM     = 0,
-      Pos    = .convert_pos_unit(suppressWarnings(as.numeric(meta$map_info$Pos)),
-                                 from_unit = "bp", to_unit = pos_unit),
+      Chrom  = .plink_text(meta$map_info$Chrom),
+      Marker = as.character(meta$map_info$Marker),
+      cM     = "0",
+      Pos    = .plink_number(pos),
       stringsAsFactors = FALSE
     )
     map_path <- paste0(path, ".map")
     utils::write.table(map_out, map_path, sep = "\t",
-                       row.names = FALSE, col.names = FALSE, quote = FALSE)
+                        row.names = FALSE, col.names = FALSE, quote = FALSE)
     message("Written: ", ped_path, " and ", map_path)
+    if (n_half > 0L)
+      message(n_half, " half call(s) written as a missing call (\"0 0\"); ",
+              "half_calls = \"keep\" writes the observed allele.")
+    if (n_unplaced > 0L)
+      message(n_unplaced, " marker(s) without a chromosome or position ",
+              "written with PLINK's code 0 in ", map_path)
 
   } else {
     # ---- Single delimited file in the preset's orientation -------------------
@@ -3135,4 +3177,24 @@ write_geno_meta <- function(meta, path,
   }
 
   invisible(result)
+}
+
+# PLINK's text for a FAM or map field: R's NA and the empty string become "0",
+# PLINK's code for an unknown parent, sex or chromosome.
+.plink_text <- function(x, fill = "0") {
+  x <- as.character(x)
+  x[is.na(x) | !nzchar(trimws(x))] <- fill
+  x
+}
+
+# A map position in plain decimal text: "1000000", never R's "1e+06" (which
+# PLINK rejects as a base-pair coordinate); NA becomes "0".
+.plink_number <- function(x) {
+  out <- rep("0", length(x))
+  ok  <- !is.na(x)
+  out[ok] <- vapply(x[ok], function(v)
+    format(v, scientific = FALSE, trim = TRUE, digits = 15,
+           drop0trailing = TRUE),
+    character(1L))
+  out
 }

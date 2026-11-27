@@ -5,6 +5,17 @@
 Developed for the GRDC Barley Phase 2 project at the University of Queensland.
 Generalised for use with any biparental or multiparental diploid breeding programme.
 
+> ### 0.8.10 — the PLINK export writes PLINK's codes (0.8 line)
+>
+> A release of the **0.8 maintenance line**, cut from the 0.8.9 source tree
+> (`.scratch/release-0.8.9/haploStack` copied to
+> `.scratch/release-0.8.10/haploStack`): it contains **none of 0.9.0's
+> changes** and only the fix below. 0.8.10 = 0.8.9 + this fix. Owner request
+> of 2026-11-27 (intake issue 14, raised 2026-11-26; thread
+> [#043](project_record/threads/043-plink-export-codes.md)). Tarball only
+> (`ready_to_use/haploStack_0.8.10.tar.gz`), as 0.8.9: not installed into the
+> user libraries, no GitHub release. **153 exports** (unchanged).
+>
 > ### 0.8.9 — the standard OHS-set scheme ("OHSS") on the 0.8 line
 >
 > A release of the **0.8 maintenance line**, cut from the 0.8.8 source

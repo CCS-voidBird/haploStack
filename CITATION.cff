@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "haploStack: Haplotype Block Analysis and Stacking Simulation for Genomic Breeding"
-version: 0.8.9
-date-released: 2026-11-26
+version: 0.8.10
+date-released: 2026-11-27
 license: MIT
 repository-code: "https://github.com/CCS-voidBird/haploStack"
 url: "https://github.com/CCS-voidBird/haploStack"

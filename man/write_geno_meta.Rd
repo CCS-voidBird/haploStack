@@ -11,7 +11,8 @@ write_geno_meta(
   output_format = NULL,
   presets = GENO_FORMAT_PRESETS,
   split_char = NULL,
-  pos_unit = "bp"
+  pos_unit = "bp",
+  half_calls = c("missing", "keep")
 )
 }
 \arguments{
@@ -33,6 +34,13 @@ values \code{"plink_ped"}, \code{"st"}, \code{"gs"}. Used only when
 
 \item{pos_unit}{Unit for written map positions: \code{"bp"} (default) or
 \code{"mbp"}. Positions are stored internally in bp and converted on write.}
+
+\item{half_calls}{How a half call (one allele observed, the other missing)
+is written to a PLINK \code{.ped}: \code{"missing"} (default) writes the
+whole call as missing (\code{0 0}), the only form PLINK accepts;
+\code{"keep"} writes the observed allele beside a \code{0} (\code{A 0}),
+which \code{\link{read_plink_ped}} reads back as the same half call but
+PLINK 1.9 refuses as a half-missing call. Ignored for single-file output.}
 }
 \value{
 Invisibly, the result of \code{\link{geno_meta_to_matrix}}.
@@ -47,6 +55,14 @@ delimited file is written in the preset's orientation, with the row
 identifier (marker or sample IDs) in the first column.
 }
 \details{
+The PLINK pair is written in PLINK's own codes: a missing allele is
+\code{0} (never the text \code{NA}), an unknown family, parent or sex is
+\code{0}, a marker without a chromosome or position carries \code{0} in the
+\code{.map}, and positions are written in full (\code{1000000}, not
+\code{1e+06}). Half calls follow \code{half_calls}. Chromosome names that
+are not PLINK's numeric codes (barley's \code{1H}, for example) are written
+as they are: PLINK reads them with \code{--allow-extra-chr}.
+
 That single file is a \strong{CSV}. For the \code{"ST"} preset it carries
 SelectionTools' allele \emph{encoding} (markers in rows, \code{1/4}-style
 codes) — but SelectionTools' own reader (\code{st.read.marker.data}) splits
