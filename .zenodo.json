@@ -1,8 +1,8 @@
 {
   "title": "haploStack: Haplotype Block Analysis and Stacking Simulation for Genomic Breeding",
-  "version": "0.8.8",
-  "publication_date": "2026-10-22",
-  "description": "<p>R package (Rcpp) for haplotype block definition, haplotype catalogue construction and breeding-cycle simulation of haplotype stacking in diploid crop species. The workflow covers genotype format standardisation; haplotype blocks from a user-supplied block map (optionally built locally from LD with HapSelect or SelectionTools); haplotype catalogue construction with per-sample local GEBVs, Manhattan plots and alignment visualisations; and breeding-cycle simulation of haplotype stacking under truncation (TS), optimal haplotype (OHS) and genotype building (GBS) selection. Designed for the GRDC barley haplotype stacking project but applicable to any biparental or multiparental breeding programme.</p><p>This record archives version 0.8.8, the last release of the 0.8 series (built 2026-10-22). The source tarball of the same version is attached to the GitHub release <code>haploStack-0.8.8</code>.</p>",
+  "version": "0.8.10",
+  "publication_date": "2026-11-27",
+  "description": "<p>R package (Rcpp) for haplotype block definition, haplotype catalogue construction and breeding-cycle simulation of haplotype stacking in diploid crop species. The workflow covers genotype format standardisation; haplotype blocks from a user-supplied block map (optionally built locally from LD with HapSelect or SelectionTools); haplotype catalogue construction with per-sample local GEBVs, Manhattan plots and alignment visualisations; and breeding-cycle simulation of haplotype stacking under truncation (TS), optimal haplotype (OHS) and genotype building (GBS) selection. Designed for the GRDC barley haplotype stacking project but applicable to any biparental or multiparental breeding programme.</p><p>This record archives version 0.8.10 of the 0.8 maintenance series (built 2026-11-27). Since 0.8.8 it adds the standard OHS-set selection scheme (\"OHSS\", version 0.8.9) and fixes the PLINK export: <code>write_geno_meta(preset = \"PL\")</code> now writes PLINK's own codes (missing alleles as <code>0</code>, positions in full) so that PLINK reads the files. The source tarball of the same version is attached to the GitHub release <code>haploStack-0.8.10</code>.</p>",
   "creators": [
     {
       "name": "Chen, Chensong",
@@ -28,7 +28,7 @@
       "scheme": "url"
     },
     {
-      "identifier": "https://github.com/CCS-voidBird/haploStack/releases/tag/haploStack-0.8.8",
+      "identifier": "https://github.com/CCS-voidBird/haploStack/releases/tag/haploStack-0.8.10",
       "relation": "isIdenticalTo",
       "scheme": "url"
     }

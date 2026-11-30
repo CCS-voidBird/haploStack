@@ -21,3 +21,7 @@
 # --- Scratch output that can appear in a working tree ------------------------
 ^Rplots\.pdf$
 ^vignettes/figure$
+
+# --- Citation metadata (repo-only) ---------------------------------------------
+^\.zenodo\.json$
+^CITATION\.cff$

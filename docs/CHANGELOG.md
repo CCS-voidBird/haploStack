@@ -156,15 +156,6 @@ semantic versioning.
 > `st_ld_blocks_files()` (SelectionTools, experimental); the 0.7.9 names
 > deprecated.
 
-> **Updated 2026-11-22.** Added `[Unreleased]` → *Added (2026-11-22) — GRM
-> estimators following GCTA* (thread
-> [#041](project_record/threads/041-grm-gcta-methods.md)): `compute_grm(method =
-> "vanraden" | "yang" | "inbred" | "dominance", missing =, details =)`,
-> `compute_inbreeding()`, `write_grm()` / `read_grm()`, `plot_grm()`, every
-> estimator checked cell for cell against `gcta64` 1.94.1. The default GRM is
-> bit-identical to 0.9.0 (parity 59 of 59). `DESCRIPTION` moves to the
-> development version **0.9.0.9000**; no tarball in `ready_to_use/`, no release.
-
 ## [Unreleased]
 
 _The remaining roadmap items (stacking-simulation rebuild #013, genomicSimulation
@@ -207,83 +198,6 @@ out as they are (PLINK reads them with `--allow-extra-chr`). Tests: new
 full line width with a missing call in the last column, the FAM and map codes,
 both `half_calls` round trips, Mbp decimals, the refused value); M1 adjusted.
 Suite: see thread #043 for the counts.
-
-### Added (2026-11-22) — GRM estimators following GCTA, inbreeding, GRM files, GRM plot
-
-Development version **0.9.0.9000** (thread
-[#041](project_record/threads/041-grm-gcta-methods.md); owner request of
-2026-11-22). New file `R/grm.R`; `compute_grm()` moved there from
-`R/stacking_selection.R`. 177 exports (+5: `HS_GRM_METHODS`,
-`compute_inbreeding()`, `write_grm()`, `read_grm()`, `plot_grm()`), 173 Rd.
-
-- `compute_grm(geno_meta, min_maf = 0.01, method = c("vanraden", "yang",
-  "inbred", "dominance"), missing = NULL, details = FALSE)`. The four
-  estimators are the counterparts of GCTA's `--make-grm-alg 1`, `--make-grm`
-  (GCTA's default), `--make-grm-inbred` and `--make-grm-d`; the formulas are
-  in `?compute_grm`. `"inbred"` (marker variance `ploidy^2 p(1-p)`, diagonal
-  ~1 on fully inbred lines) is the estimator for barley and other inbred-line
-  panels. `missing = "impute"` (mean imputation, one scale factor — the
-  historic convention, default for `"vanraden"`) or `"pairwise"` (GCTA's: a
-  missing cell contributes 0, each pair divided by the markers both samples
-  have called — default for the other three). `details = TRUE` returns the
-  per-pair marker counts, the allele frequencies, the retained markers and
-  the settings beside the matrix.
-- `compute_inbreeding()` — GCTA `--ibc`: `Fhat1`, `Fhat2`, `Fhat3` per sample.
-- `write_grm()` writes GCTA's text format (`.grm.gz` + `.grm.id`);
-  `read_grm()` reads it and GCTA's binary files (`.grm.bin`, `.grm.N.bin`).
-- `plot_grm()` — clustered heatmap, or the distribution of the diagonal or of
-  the off-diagonal values; from a matrix, a `details` list or a `GenoMeta`.
-- The shipped usage guide (`hs_agent_guide("genometa")`) gained the GRM
-  section.
-- **Verified against the program:** `gcta64` 1.94.1 run on two simulated
-  20 × 200 panels with 5 % missing calls; every estimator, the per-pair `N`,
-  the `Fhat` columns and the binary reader agree to GCTA's printed precision.
-  The outputs are fixtures (`tests/testthat/fixtures/gcta_grm/`) replayed by
-  `test-grm.R`. Two conventions established on the way and written into the
-  docs: GCTA 1.94.1's default diagonal is `1 + Fhat1` (the plain standardised
-  cross-product), not the `1 + Fhat3` form of Yang et al. 2010; and with
-  missing calls `--make-grm-alg 1` divides each pair by `N_jk` times the mean
-  marker variance.
-- **No number moves.** `compute_grm(meta)` is bit-identical to 0.9.0 (test
-  T1 keeps the 0.9.0 body as the oracle); fixed-seed parity 59 of 59 objects
-  identical to the 0.9.0 cut (OCS included). Suite 5 038 pass / 0 fail /
-  0 err / 12 skip / 0 warn (growth = `test-grm.R`, 112).
-- Small fixes inside `compute_grm()`: a `"numeric"` (0/1/2) container is read
-  from its one real layer (before, every cell counted as missing); a marker
-  with no call is excluded instead of stopping the function; `min_maf` is
-  validated.
-- For 0.8.x: `dev/grm_backport_0.8.x/load_grm.R` sources the same `grm.R`
-  onto an installed 0.8.0–0.8.8 (checked on the 0.8.8 snapshot). Not a
-  release.
-- Owner steer, same day: `"vanraden"` confirmed as the default and named as
-  such at the top of `?compute_grm`, with the input route (the GenoMeta
-  through the minor-allele dosage transform) stated. GRM plots of the two
-  populations the Docker kit was tested on are in
-  `ready_to_use/StackingKit_docker/grm_plots/` (script + README).
-- Third pass, same day (owner request: the GRM's objects in the meta plotting
-  system, the clusters of samples shown): `cluster_samples(distance = "grm",
-  grm =, grm_method =)` — the GRM distance `sqrt(G_jj + G_kk - 2 G_jk)` as a
-  second distance of the one clustering object; `plot_grm()` joins the
-  sample-order contract (`sample_order =` with `"cluster"` / `"input"` /
-  a clustering / IDs / the broadcast; rows bottom to top like the alignment
-  panels; `k =` draws the cluster boundaries and stamps the membership;
-  `fixed =`); new `plot_sample_clusters()` (the cluster strip for
-  `plot_meta_alignment()`), `plot_grm_clusters()` (dendrogram + strip +
-  heatmap, one call) and `summarise_grm_clusters()`; the dendrogram's leaf
-  colours come from one shared cluster palette (Dark2 to eight clusters,
-  hcl "Dark 3" beyond). 180 exports, 176 Rd. Suite 5 132 pass / 0 fail / 0 err / 12 skip / 0 warn (growth
-  = `test-grm.R` T8–T11); parity 59 of 59 identical. Kit figures regenerated
-  with the cluster panels.
-- Fourth pass, same day (owner steer): `plot_grm_clusters()` draws the
-  dendrogram and the cluster strip along both axes (`show_dendrogram =
-  "both" | "left" | "top" | "none"`), the trees without their height axis, no
-  cluster legend and no title (pairwise `cowplot::align_plots()` composition);
-  `plot_grm()` draws no title or subtitle by default (`title =`, new
-  `subtitle = TRUE | string`); `plot_sample_clusters(legend = FALSE)`;
-  `plot_cluster_dendrogram(show_height =)`, and its leaf-axis blanking now
-  survives the theme (latent bug, invisible inside `plot_meta_alignment()`).
-  Suite 5 155 pass / 0 fail / 0 err / 12 skip / 0 warn. Kit: clustered heatmaps of both the `"inbred"` and the
-  `"vanraden"` GRM, per-method cluster tables.
 
 ### Distribution and documentation (2026-09-20, second pass) — no package code changed
 
@@ -842,6 +756,19 @@ published repo ships:
 > `publish_releases.py`.
 
 ## [0.8.10] - 2026-11-27 — The PLINK export writes PLINK's codes (0.8 line)
+
+> **Published 2026-11-30 — 0.8.10 on GitHub (owner request).** The "tarball
+> only … no GitHub release" line below describes 2026-11-27. The 0.8 line is
+> now public: branch `release-0.8` pushed with tag `haploStack-0.8.10`, and a
+> GitHub release `haploStack-0.8.10` (not Latest; 0.9.0 stays Latest) carrying
+> the unchanged tarball of 2026-11-27 (SHA-256 `d4dadabc…5d91e6d2`), archived
+> by Zenodo under the concept DOI 10.5281/zenodo.24464214. The release commit
+> changes no package code: the repository README is cut down to installation,
+> dependencies, quick start and citation (the per-version update banners are
+> gone; this file is the history), `.zenodo.json` describes 0.8.10,
+> `CITATION.cff` carries the concept DOI, and the two files are in
+> `.Rbuildignore`. 0.8.9 has no release page of its own; its OHSS addition is
+> public as part of 0.8.10.
 
 A release of the **0.8 maintenance line**, cut from the 0.8.9 source tree
 (`.scratch/release-0.8.9/haploStack` copied to `.scratch/release-0.8.10/haploStack`):
